@@ -1,10 +1,11 @@
 from ui.common import *
 import traceback
 
+
 class MaintenanceDialog(QDialog):
     def __init__(self, raw_sentence, parent=None):
         super().__init__(parent)
-# cs
+
         try:
             self.setWindowTitle("Maintenance")
             self.setFixedSize(750, 160)
@@ -20,7 +21,9 @@ class MaintenanceDialog(QDialog):
             layout.setContentsMargins(8, 8, 8, 8)
             layout.setSpacing(4)
 
-            
+            # --------------------------------------------------
+            # MFCR Label
+            # --------------------------------------------------
             # mfcr_lbl = QLabel("MFCR")
             # mfcr_lbl.setStyleSheet("""
             #     background:transparent;
@@ -117,7 +120,7 @@ class MaintenanceDialog(QDialog):
             # White sentence box
             # --------------------------------------------------
             self.display = QTextEdit()
-            self.display.setFixedWidth(850)
+            # self.display.setFixedWidth(0)
             self.display.setReadOnly(True)
 
             self.display.setLineWrapMode(

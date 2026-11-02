@@ -547,7 +547,7 @@ class ConfigurationWindow(QDialog):
             sensor_selection_radio.addWidget(self.sensor_port)
             sensor_selection_radio.addWidget(self.sensor_stbd)
             self.sensor_port.setChecked(True) 
-            self.wind_sensor.currentIndexChanged.connect(self.on_index_changed)
+           
             sensor_group.addLayout(sensor_selection_radio)   # <-- the actual layout goes here
             sensor_group.addStretch()
           
@@ -716,62 +716,187 @@ class ConfigurationWindow(QDialog):
             self.gps_offset.textChanged.connect(self.update_offset)
             self.avg_count.currentTextChanged.connect(self.sync_averaging)
             self.stray_limit.currentTextChanged.connect(self.sync_averaging)
-            sensor_mode = getattr(self.parent(), "sensor_selection", "AUTO").upper()
-            sensor_selected = getattr(self.parent(), "sensor_selected", "PORT").upper()
+            sensor_mode = getattr(
+                self.parent(),
+                "sensor_selection",
+                "AUTO"
+            ).upper()
 
-            self.sensor_radio.blockSignals(True)
-            self.sensor_radio.setChecked(sensor_mode == "MANUAL")
-            self.sensor_radio.blockSignals(False)
+            sensor_selected = getattr(
+                self.parent(),
+                "sensor_selected",
+                "PORT"
+            ).upper()
 
-            self.wind_sensor.setCurrentText(
-                    getattr(self.parent(), "sensor_selected", "PORT").upper()
+            # ------------------------------------------------------------
+            # IMPORTANT:
+            #
+            # MANUAL -> checked
+            # AUTO   -> unchecked
+            # ------------------------------------------------------------
+
+            self.sensor_radio.blockSignals(
+                True
             )
 
+            self.sensor_radio.setChecked(
+                sensor_mode == "AUTO"
+            )
+
+            self.sensor_radio.blockSignals(
+                False
+            )
+
+            # ============================================================
+            # INITIALIZE PORT / STBD
+            # ============================================================
+
+            index = self.wind_sensor.findText(
+                sensor_selected
+            )
+
+            if index >= 0:
+
+                self.wind_sensor.blockSignals(
+                    True
+                )
+
+                self.wind_sensor.setCurrentIndex(
+                    index
+                )
+
+                self.wind_sensor.blockSignals(
+                    False
+                )
+
+            self.sensor_port.setChecked(
+                sensor_selected == "PORT"
+            )
+
+            self.sensor_stbd.setChecked(
+                sensor_selected == "STBD"
+            )
+
+
             self.refresh_sensor()
-
-            # self.sensor_radio.blockSignals(False)
+            self.wind_sensor.currentIndexChanged.connect(
+            self.on_index_changed
+            )
             self.sensor_radio.toggled.connect(self.update_sensor_mode)
-
+    
         def on_index_changed(self, index):
-            if index == 0:      # PORT
-                self.sensor_port.setChecked(True)
-            elif index == 1:    # STBD
-                self.sensor_stbd.setChecked(True)
-            if self.parent():
-                self.parent().sensor_selected = self.wind_sensor.currentText().upper()
-
-            save_config(self)
-            
-
+            try:
+                if not self.parent():
+                    return
+                # --------------------------------------------------------
+                # Determine selected sensor
+                # --------------------------------------------------------
+                if self.sensor_radio.isChecked():   # backend is AUTO, manual pick is meaningless right now
+                    return
+                if index == 0:
+                    selected = "PORT"
+                elif index == 1:
+                    selected = "STBD"
+                else:
+                    return
+                self.parent().sensor_selected = selected
+                self.sensor_port.blockSignals(True)
+                self.sensor_stbd.blockSignals(True)
+                self.sensor_port.setChecked(selected == "PORT")
+                self.sensor_stbd.setChecked(selected == "STBD")
+                self.sensor_port.blockSignals(False)
+                self.sensor_stbd.blockSignals(False)             
+                save_config(self)
+            except Exception as e:
+                print("Sensor Selection Error:",e)
 
         def refresh_sensor(self):
-                        """Update UI labels and visibility from current radio state — does NOT write to parent."""
-                        if self.sensor_radio.isChecked():
-                            self.sensor_radio.setText("Manual")
-                            self.sensor_textbox.setText("Select - Manual")
-                            self.sensor_textbox2.setText("UnSelect - Auto")
-                            self.wind_sensor_container.show()
-                     
-                        else:
-                            self.sensor_radio.setText("Auto")
-                            self.sensor_textbox.setText("Select - Auto")
-                            self.sensor_textbox2.setText("UnSelect - Manual")
-                            self.wind_sensor_container.hide()
-        def update_sensor_mode(self):
-            try:
-                self.refresh_sensor()
+            """Update UI based on current sensor mode."""
+            if self.sensor_radio.isChecked():
+                # backend AUTO
+                self.sensor_radio.setText("Manual")
+                self.sensor_textbox.setText("Select - Manual")
+                self.sensor_textbox2.setText("UnSelect - Auto")
+                self.wind_sensor_container.show()     # was show()
+            else:
+                # backend MANUAL
+                self.sensor_radio.setText("Auto")
+                self.sensor_textbox.setText("Select - Auto")
+                self.sensor_textbox2.setText("UnSelect - Manual")
+                self.wind_sensor_container.hide()     # was hide()
+        # def update_sensor_mode(self, checked):
+        #     try:
+        #         if self.parent():
+        #             if checked:
+        #                 self.parent().sensor_selection = "Auto"
+        #             else:
+        #                 self.parent().sensor_selection = "Manual"
 
-                if self.parent():
-                    if self.sensor_radio.isChecked():
-                        self.parent().sensor_selection = "MANUAL"
-                    else:
+        #         self.refresh_sensor()
+
+        #         print("Sensor Mode:", self.parent().sensor_selection)
+
+        #         save_config(self)
+
+        #     except Exception as e:
+        #         print("Mode Update Error:", e)
+
+        # def update_sensor_mode(self, checked):
+        #     try:
+        #         if not self.parent():
+        #             return
+
+        #         # UI Manual -> Config AUTO
+        #         # UI Auto   -> Config MANUAL
+
+        #         if checked:
+        #             self.parent().sensor_selection = "AUTO"
+        #         else:
+        #             self.parent().sensor_selection = "MANUAL"
+
+        #         # IMPORTANT:
+        #         # Do NOT modify sensor_selected here.
+        #         # PORT must remain PORT, STBD must remain STBD.
+
+        #         self.refresh_sensor()
+
+        #         print("===================================")
+        #         print(
+        #             "Sensor Mode:",
+        #             "Manual" if checked else "Auto"
+        #         )
+        #         print(
+        #             "Dashboard sensor_selection:",
+        #             self.parent().sensor_selection
+        #         )
+        #         print(
+        #             "Dashboard sensor_selected:",
+        #             self.parent().sensor_selected
+        #         )
+        #         print("===================================")
+
+        #         save_config(self)
+
+        #     except Exception as e:
+        #         print("Mode Update Error:", e)
+        def update_sensor_mode(self, checked):
+                try:
+                    if not self.parent():
+                        return
+                    old_sensor = self.wind_sensor.currentText().upper()
+                    if checked:
                         self.parent().sensor_selection = "AUTO"
+                    else:
+                        self.parent().sensor_selection = "MANUAL"
 
-                print(self.parent().sensor_selection)
-                save_config(self)
+                    self.parent().sensor_selected = old_sensor
 
-            except Exception as e:
-                print("Mode Update Error:", e)
+                    self.refresh_sensor()
+                    save_config(self)
+
+                except Exception as e:
+                    print("Mode Update Error:", e)
+
 
         def _refresh_ui_only(self):
             """Update UI labels and visibility from current radio state — does NOT write to parent."""
@@ -833,31 +958,74 @@ class ConfigurationWindow(QDialog):
                 if (hasattr(self.parent(), "pressure_dir_list")and self.parent().pressure_dir_list.isVisible()):
                     self.parent().update_pressure_lists()
        
-      
-       
-        def sync_averaging(self):
+        
+        def sync_averaging(self, *args):
             try:
-                if not self.parent():
+                parent = self.parent()
+
+                if parent is None:
                     return
 
-                avg_text = self.avg_count.currentText().strip()
-                stray_text = self.stray_limit.currentText().strip()
+                # Read selected values from Configuration UI
+                new_count = int(self.avg_count.currentText())
+                new_stray_limit = int(self.stray_limit.currentText())
 
-                if not avg_text.isdigit() or not stray_text.isdigit():
-                    return
+                # Update Dashboard settings
+                parent.avg_count = new_count
+                parent.stray_limit = new_stray_limit
 
-                self.parent().avg_count = int(avg_text)
-                self.parent().stray_limit = int(stray_text)
-                
+                # Update existing averagers immediately
+                for name in ("rws_averager", "rwd_averager"):
+                    averager = getattr(parent, name, None)
+
+                    if averager is not None:
+                        averager.count = new_count
+                        averager.stray_limit = new_stray_limit
+
+                        # Clear old samples
+                        averager.dir_values.clear()
+                        averager.speed_values.clear()
+
+                # Save configuration
                 save_config(self)
 
-                if (
-                    hasattr(self.parent(), "pressure_dir_list")
-                    and self.parent().pressure_dir_list
-                    and self.parent().pressure_dir_list.isVisible()
-                ):
-                    self.parent().update_pressure_lists()
+                print("AVERAGING SETTINGS UPDATED")
+                print("Avg Count:", parent.avg_count)
+                print("Stray Limit:", parent.stray_limit)
+
+                if hasattr(parent, "rws_averager"):
+                    print("Active Averager Count:", parent.rws_averager.count)
+                    print("Active Averager Stray Limit:",
+                        parent.rws_averager.stray_limit)
+
+                # Refresh pressure lists if visible
+                if (hasattr(parent, "pressure_dir_list")
+                        and parent.pressure_dir_list
+                        and parent.pressure_dir_list.isVisible()):
+                    parent.update_pressure_lists()
 
             except Exception as e:
-                print(f"Averaging Error: {e}")
-        
+                print("Averaging Error:", e)
+       
+        # def sync_averaging(self):
+        #     try:
+        #         if not self.parent():
+        #             return
+
+        #         avg_text = self.avg_count.currentText().strip()
+        #         stray_text = self.stray_limit.currentText().strip()
+
+        #         if not avg_text.isdigit() or not stray_text.isdigit():
+        #             return
+
+        #         self.parent().avg_count = int(avg_text)
+        #         self.parent().stray_limit = int(stray_text)
+                
+        #         save_config(self)
+
+        #         if (hasattr(self.parent(), "pressure_dir_list") and self.parent().pressure_dir_list and self.parent().pressure_dir_list.isVisible()):
+        #             self.parent().update_pressure_lists()
+
+        #     except Exception as e:
+        #         print(f"Averaging Error: {e}")
+    

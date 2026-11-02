@@ -3,9 +3,13 @@ from Core.WindAverager import WindAverager
 import traceback
 def load_config(self):
     try:
+        print("Reading config from:", os.path.abspath(self.config_file))
         if os.path.exists(self.config_file):
             with open(self.config_file, "r") as f:
                 config = json.load(f)
+            self.port = config["serial"]["port"]
+            self.baudrate = config["serial"]["baudrate"]
+            self.timeout = config["serial"]["timeout"]
         else:
             config = {}
 
@@ -32,36 +36,7 @@ def load_config(self):
     except Exception as e:
         print("Load Config Error:", e)
         traceback.print_exc() 
-        
-# def save_config(self):
-#     try:
-#         parent = self.parent()
-
-#         if parent is None:
-#             print("Save Config Error: parent is None")
-#             return
-
-#         config = {}
-
-#         if os.path.exists(parent.config_file):
-#             with open(parent.config_file, "r") as f:
-#                 config = json.load(f)
-
-#         config.setdefault("system", {})
-
-#         config["system"]["gps_offset"] = getattr(parent, "gps_offset", "+5:30")
-#         config["system"]["mode"] = getattr(parent, "current_mode", "GYRO-LOG")
-#         config["system"]["avg_count"] = getattr(parent, "avg_count", 4)
-#         config["system"]["stray_limit"] = getattr(parent, "stray_limit", 40)
-#         config["system"]["master_slave"] = getattr(parent, "master_slave", "Master")
-#         config["system"]["sensor_selection"] = getattr(parent, "sensor_selection", "AUTO")
-
-#         with open(parent.config_file, "w") as f:
-#             json.dump(config, f, indent=4)
-
-#     except Exception as e:
-#         print("Save Config Error:", e)
-#         traceback.print_exc()
+ 
 def save_config(self):
     try:
         parent = self.parent()

@@ -39,6 +39,9 @@ def safe_float(value):
         if value in ("INF", "+INF", "-INF"):
             return float("INF")
 
+        if value =="":
+            return ""
+
         return float(value)
 
     except Exception as e:

@@ -8,9 +8,9 @@
         "gps_offset": "+5:30",
         "avg_count": 2,
         "stray_limit": 40,
-        "mode": "GYRO-LOG",
-        "sensor_selection": "MANUAL",
-        "sensor_selected": "STBD",
+        "mode": "GPS",
+        "sensor_selection": "AUTO",
+        "sensor_selected": "PORT",
         "master_slave": "Master",
         "ui_Mode": "Night"
     }

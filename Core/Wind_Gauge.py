@@ -38,7 +38,12 @@ class NeedleGauge(QFrame):
 
         if self.mode == "RG":
             p.setPen(QPen(QColor("#000000"), 1))
-          
+            # RED half (Port)
+            # p.setBrush(QColor("#ff0000"))
+            # p.setBrush(QBrush(QColor("skyblue"), Qt.BrushStyle.SolidPattern))
+
+           
+            # GREEN half (Starboard)
             # p.setBrush(QColor("#64ff00"))
             red_color = QColor("#ff0000")
             if self.is_night_mode:

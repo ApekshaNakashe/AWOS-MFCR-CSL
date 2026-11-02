@@ -131,56 +131,7 @@ def finalize_log_file(self):
 #         )
 
 
-#     try:
 
-#         cutoff = (
-#             datetime.datetime.now()
-#             - datetime.timedelta(days=183)
-#         )
-
-#         for filename in os.listdir(
-#             self.log_dir
-#         ):
-
-#             if not filename.endswith(".awos"):
-#                 continue
-
-#             filepath = os.path.join(
-#                 self.log_dir,
-#                 filename
-#             )
-
-#             try:
-
-#                 file_time = datetime.datetime.fromtimestamp(
-#                     os.path.getmtime(filepath)
-#                 )
-
-#                 if file_time < cutoff:
-
-#                     os.chmod(
-#                         filepath,
-#                         stat.S_IWRITE
-#                     )
-
-#                     os.remove(filepath)
-
-#                     print(
-#                         f"Deleted old log: {filename}"
-#                     )
-
-#             except Exception as e:
-
-#                 print(
-#                     f"Delete error {filename}: {e}"
-#                 )
-
-#     except Exception as e:
-
-#         print(
-#             "Cleanup Error:",
-#             e
-#         )
 # # import win32security
 # # import ntsecuritycon as con
 

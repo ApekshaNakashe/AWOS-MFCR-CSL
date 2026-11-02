@@ -1,5 +1,6 @@
 from Core.widgets import ClickableLabel, HoverLabel
-from serialReader.serial_reader import SerialReader
+from serialReader.serial_reader import SerialReader,get_config_path
+from Core.LogCleanup import LogCleanupRunnable
 from Core.wind_processor import process_wind_data
 from Core.logger_manager import save_data_to_csv,init_log_file,finalize_log_file
 from Core.config_manager import load_config
@@ -13,7 +14,7 @@ from ui.configuration import ConfigurationWindow
 import traceback
 import ctypes
 import logging
-
+from Core.WindAverager import WindAverager
 class Dashboard(QWidget):
     def __init__(self,fullscreen=False):
         super().__init__()
@@ -39,23 +40,35 @@ class Dashboard(QWidget):
         self.rel_wind_history = []
         self.serial_lock = threading.Lock()
         self.config_file = "config.json"
+        #self.config_file=get_config_path()
         load_config(self)
+        self.rws_averager = WindAverager(
+            count=int(self.avg_count),
+            stray_limit=int(self.stray_limit)
+        )
+
+        self.rwd_averager = WindAverager(
+            count=int(self.avg_count),
+            stray_limit=int(self.stray_limit)
+        )
         self.log_dir = r"C:\WSDS DATA"
         if not os.path.exists(self.log_dir):
             os.makedirs(self.log_dir)
 
-    # ── DELETE FILES OLDER THAN 6 MONTHS ─────────────────────────────
-        # delete_old_logs(self)
-        # self.enforce_folder_size_limit()
+        def trigger_cleanup():
+          worker = LogCleanupRunnable(self.log_dir)
+          QThreadPool.globalInstance().start(worker)
+
         self.log_cleanup_timer = QTimer(self)
-        self.log_cleanup_timer.timeout.connect(self.delete_old_logs)
+        self.log_cleanup_timer.timeout.connect(trigger_cleanup)
 
-        # Check once immediately
-        self.delete_old_logs()
+        # Check once immediately on startup (in background)
+        trigger_cleanup()
 
-        # Continue checking every 1 hour
+        # Continue checking every 1 hour (3,600,000 ms) in background
         self.log_cleanup_timer.start(60 * 60 * 1000)
-        LOG_MAX_SIZE_GB   = 30
+        # self.enforce_folder_size_limit()
+        LOG_MAX_SIZE_GB = 30
         LOG_MAX_SIZE_BYTES = LOG_MAX_SIZE_GB * 1024 * 1024 * 1024  
     # ── CREATE NEW LOG FILE WITH .tdms EXTENSION ──────────────────────
         timestamp = datetime.datetime.now().strftime("%d-%b-%y %H-%M-%S")
@@ -764,7 +777,7 @@ class Dashboard(QWidget):
         tiles_hbox.addWidget(self.humidity_tile)
         tiles_hbox.addWidget(self.create_sensor_tile("Temperature", "0.0", "°C","Dew Point", "0.0", "°C"))
         tiles_hbox.addWidget(self.create_sensor_tile("Pressure", "0.0", "mBar"))
-        # tiles_hbox.addWidget(self.create_sensor_tile("Visibility", "0.0", "m") )
+        
 
         main_vbox.addLayout(tiles_hbox)
    
@@ -795,8 +808,8 @@ class Dashboard(QWidget):
         self.pres_label = QLabel("PRES")
         self.pres_label.setStyleSheet(label_style)
         
-        self.visi = QLabel("VISI")
-        self.visi.setStyleSheet(label_style)
+        # self.visi = QLabel("VISI")
+        # self.visi.setStyleSheet(label_style)
         self.blink_flags = {
         "WSP": False,
         "WSS": False,
@@ -805,7 +818,7 @@ class Dashboard(QWidget):
         "LOG": False,
         "HUMIDITY": False,
         "PRESSURE": False,
-        "VISIBILITY": False
+        # "VISIBILITY": False
         }
 
         self.blink_labels = {
@@ -816,7 +829,7 @@ class Dashboard(QWidget):
             "LOG": self.Log,
             "HUMIDITY": self.HT,
             "PRESSURE": self.pres_label,
-            "VISIBILITY": self.visi
+            # "VISIBILITY": self.visi
         }
         hidden_style = """color: transparent;background-color: transparent;border: none;"""
 
@@ -850,7 +863,7 @@ class Dashboard(QWidget):
         btn_lay.addWidget(self.GPS)
         btn_lay.addWidget(self.HT)
         btn_lay.addWidget(self.pres_label)
-        btn_lay.addWidget(self.visi)
+        # btn_lay.addWidget(self.visi)
         # btn_lay.addWidget(self.stop_btn)
         btn_lay.addStretch() # Pushes maintenance to left, others to right
         btn_lay.addWidget(self.maint_btn)
@@ -965,13 +978,31 @@ class Dashboard(QWidget):
             lat_val = str(data['latitude']).strip().upper()
             if "INF" in lat_val:
                 lat = "INF"
+            elif lat_val=="":
+                lat =""
             else:
                 
                 lat = f"{lat_val[:2]}° {lat_val[2:]}' {data['ns']}"
 
+
+            # ----------lat UI value ----------
+            if lat_val == "" or "INF" in str(lat_val).upper():
+                lat_ui = "."
+            else:
+                lat_ui = f"{lat_val[:2]}° {lat_val[2:]}' {data['ns']}"
+
+
             long_val = str(data['longitude']).strip().upper()
+                        # ----------long UI value ----------
+            if long_val == "" or "INF" in str(long_val).upper():
+                lon_ui = "."
+            else:
+                lon_ui = f"{long_val[:3]}° {long_val[3:]}' {data['ew']}"
+                            
             if "INF" in long_val:
                 lon = "INF"
+            elif long_val == "":
+                lon = ""
             else:
                 lon = f"{long_val[:3]}° {long_val[3:]}' {data['ew']}"
             humidity=f"{data['humidity']}"
@@ -994,25 +1025,19 @@ class Dashboard(QWidget):
             self.latest_gps_time = gps_time
 
            
-            SOG = float(data.get('SOG', 0))
+            SOG = safe_float(data.get('SOG', 0))
            
 
            
-            CMG = float(data.get('CMG', 0))
+            CMG = safe_float(data.get('CMG', 0))
             
-            log_raw = str(data.get('log', '')).strip().upper()
+            log_raw = safe_float(data.get('log'))
+            log = safe_float(data.get('log'))
 
-            if log_raw in ["INF", "+INF", "-INF"]:
-                log = float("inf")
-            else:
-                try:
-                    log = float(log_raw)
-                except:
-                    log = 0.0
-            try:
-                heading = float(data.get('heading', 0))
-            except:
-                heading = 0.0
+          
+            
+            heading = safe_float(data.get('heading'))
+            
 
 
             if "Relative<br> Humidity" in self.sensor_values:
@@ -1043,12 +1068,7 @@ class Dashboard(QWidget):
                     f"{pressure}"
                 )
 
-            # if "Visibility" in self.sensor_values:
-            #     vis = safe_display(self,visibility)
-            #     visii=visibility
-            #     self.sensor_values["Visibility"].setText(
-            #         f"{vis}"
-            #     )
+            
 
 
          
@@ -1116,12 +1136,10 @@ class Dashboard(QWidget):
                 self.true_box2.setText(f"{tSpd:.1f}")
             
         # Format Time
-            self.lat_lbl.setText(lat)
-            self.long_lbl.setText(lon)
+            self.lat_lbl.setText(lat_ui)
+            self.long_lbl.setText(lon_ui)
 
-            # self.deg_val.setText(f"{CMG:>7}")
-            # # self.kts_val.setText(safe_display(self,SOG))
-            # self.kts_val.setText(f"{SOG:>7}")
+           
 
             self.deg_val.setText(safe_display_cog(self, CMG))
             self.kts_val.setText(safe_display(self,SOG))
@@ -1161,18 +1179,34 @@ class Dashboard(QWidget):
                     xdr_sent =format_nmea(self,xdr_content)
 
                     try:
-                        with self.serial_lock:
+                        # with self.serial_lock:
 
+                        #     if (
+                        #         hasattr(self.serial_thread, 'serial_port')
+                        #         and self.serial_thread.serial_port.is_open
+                        #     ):
+
+                        #         for sentence in [mwv_sent, mwd_sent,xdr_sent,]:
+                        #             self.serial_thread.serial_port.write(
+                        #                 sentence.encode('ascii')
+                        #             )
+                        #             self.serial_thread.serial_port.flush()
+                        sentences = [mwv_sent, mwd_sent, xdr_sent]
+                        with self.serial_lock:
                             if (
-                                hasattr(self.serial_thread, 'serial_port')
+                                hasattr(self, "serial_thread")
+                                and hasattr(self.serial_thread, "serial_port")
+                                and self.serial_thread.serial_port
                                 and self.serial_thread.serial_port.is_open
                             ):
+                                port = self.serial_thread.serial_port
 
-                                for sentence in [mwv_sent, mwd_sent,xdr_sent,]:
-                                    self.serial_thread.serial_port.write(
-                                        sentence.encode('ascii')
-                                    )
-                                    self.serial_thread.serial_port.flush()
+                                for sentence in sentences:
+                                    if sentence:
+                                        port.write(sentence.encode("ascii"))
+
+                                # Flush once after all sentences
+                                port.flush()
 
                     except Exception as e:
                         print(f"Failed to send: {e}")
@@ -1188,7 +1222,7 @@ class Dashboard(QWidget):
             handle_status_label(self,"LOG", data.get("log"))
             handle_status_label(self,"HUMIDITY", data.get("humidity"))
             handle_status_label(self,"PRESSURE", data.get("Pressure"))
-            handle_status_label(self,"VISIBILITY", data.get("visibility"))
+            # handle_status_label(self,"VISIBILITY", data.get("visibility"))
             # tbl_model_text = self.mode_lbl.text()
             plain_text = re.sub(r'<[^>]+>', '', self.mode_lbl.text()).strip()
             tbl_model_text = plain_text.split()[-1]
@@ -1214,20 +1248,25 @@ class Dashboard(QWidget):
             rel_speed = f"{avg_rws:.2f}" if avg_rws is not None else ""
             true_dir = tRel
             true_speed = tSpd
-            cmg = "INF" if math.isinf(CMG) else CMG
-            sog = "INF" if math.isinf(SOG) else SOG
-            log_val = "INF" if math.isinf(log) else log
-            gyro_val = "INF" if math.isinf(heading) else heading
+            # cmg = "INF" if math.isinf(CMG) else CMG
+            cmg = "" if CMG == "" else ("INF" if math.isinf(CMG) else CMG)
+            sog = "" if SOG == "" else ("INF" if math.isinf(SOG) else SOG)
+            
+            log_val = "" if log == "" else ("INF" if math.isinf(log) else log)
+            gyro_val = "" if heading == "" else ("INF" if math.isinf(heading) else heading)
+
             mode=tbl_model_text
             sensor_selection=sensor_selection
             sensor_selected=sensor_selected
-            lat=lat
+            
+            lat = lat
+
             long=lon
             Humidity=humi
             Tempture=tempi
             DewPoint=dpi
             Pressure=pressurei
-            visibility=""
+            visibility=visibility
             # Avg_Dir=avg_rwd
             # Avg_speed=avg_rwd
             avg_count = self.avg_count[0] if isinstance(self.avg_count, tuple) else self.avg_count
@@ -1568,7 +1607,7 @@ class Dashboard(QWidget):
                 viewer.exec()      # Wait until LogViewer closes
 
         except Exception as e:
-            print("Configuration Window Error:", e)
+            print("LogViewer Window Error:", e)
 
         finally:
             # Lock all log files again
@@ -1735,6 +1774,7 @@ class Dashboard(QWidget):
         for lbl in [self.deg_val_unit,self.kts_val_unit]:
             lbl.setStyleSheet(f""" color: {color}; font-size: 20px; font-weight: bold; font-family: "Times New Roman"; border: none;padding: 0px; margin: 0px;line-height: 1; """)
        
+        
     def delete_old_logs(self):
         try:
             cutoff = datetime.datetime.now() - datetime.timedelta(days=183)
@@ -1789,8 +1829,7 @@ class Dashboard(QWidget):
 
         except Exception as e:
             print("Cleanup Error:", e)
-  
-   
+
     def create_sensor_tile(self, name, value, unit, sub_name="", sub_val="", sub_unit=""):
             tile = QFrame()
             tile.setFixedHeight(200)

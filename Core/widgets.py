@@ -1,6 +1,5 @@
 import traceback
 from ui.common import *
-# import
 class ClickableLabel(QLabel):
     clicked = pyqtSignal()
 
