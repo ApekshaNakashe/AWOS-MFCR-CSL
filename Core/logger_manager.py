@@ -12,7 +12,7 @@ from ui.accessfile import unlock_file,lock_file
 LOG_FORMAT = (
     "20s20s20s"
     "20s20s20s20s20s20s20s20s20s20s20s20s"
-    "20s20s20s20s20s20s20s20s20s20s"
+    "20s20s20s20s20s20s20s20s20s"
     "2i"
 )
 KEY = b"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx="
@@ -69,10 +69,10 @@ def save_data_to_csv(self, data_list):
             str(data_list[21]).encode()[:20].ljust(20, b"\0"),
             str(data_list[22]).encode()[:20].ljust(20, b"\0"),
             str(data_list[23]).encode()[:20].ljust(20, b"\0"),
-            str(data_list[24]).encode()[:20].ljust(20, b"\0"),
+            
     
+            int(data_list[24]),
             int(data_list[25]),
-            int(data_list[26]),
         )
        
         encrypted = cipher.encrypt(record)

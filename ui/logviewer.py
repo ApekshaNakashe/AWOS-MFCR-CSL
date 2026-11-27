@@ -6,7 +6,7 @@ cipher = Fernet(KEY)
 LOG_FORMAT = (
     "20s20s20s"
     "20s20s20s20s20s20s20s20s20s20s20s20s"
-    "20s20s20s20s20s20s20s20s20s20s"
+    "20s20s20s20s20s20s20s20s20s"
     "2i"
 )
 
@@ -84,7 +84,7 @@ class BinaryMmapModel(QAbstractTableModel):
                 decrypted
             )
 
-            if col < 25:
+            if col < 24:
                 return record[col].decode(
                     "utf-8",
                     errors="ignore"
@@ -147,7 +147,7 @@ class LogViewer(QDialog):
             "WSS_Dir", "WSS_spd", "Rel Wind Dir", "Rel Wind Speed",
             "True Wind Dir", "True Wind Speed", "COG", "SOG", "LOG", "GYRO",
             "MODE", "sensor_selection", "sensor_selected", "latitude", "longitude",
-            "Humidity", "Dew Point","Tempture","Pressure","Visiblity" ,"Avg", "Stray Limit"
+            "Humidity", "Dew Point","Tempture","Pressure" ,"Avg", "Stray Limit"
         ]
 
         layout = QVBoxLayout(self)
@@ -379,7 +379,7 @@ class LogViewer(QDialog):
 
                     for i, value in enumerate(record):
 
-                        if i < 25:
+                        if i < 24:
                             out.append(
                                 value.decode(
                                     "utf-8",

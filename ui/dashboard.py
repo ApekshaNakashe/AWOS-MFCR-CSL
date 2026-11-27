@@ -1275,7 +1275,7 @@ class Dashboard(QWidget):
 
           
             # 3. Create the list in the EXACT order of your headers
-            data_row = [sys_date,sys_time,gps_time,Sensor1_Dir,Sensor1_spd,Sensor2_Dir,Sensor2_spd,rel_dir,rel_speed,true_dir,true_speed,cmg,sog,log_val,gyro_val,mode,sensor_selection,sensor_selected,lat,long,Humidity,DewPoint,Tempture,Pressure,visibility,avg_count,stray_limit]
+            data_row = [sys_date,sys_time,gps_time,Sensor1_Dir,Sensor1_spd,Sensor2_Dir,Sensor2_spd,rel_dir,rel_speed,true_dir,true_speed,cmg,sog,log_val,gyro_val,mode,sensor_selection,sensor_selected,lat,long,Humidity,DewPoint,Tempture,Pressure,avg_count,stray_limit]
             save_data_to_csv(self,data_row)  
         except Exception as e:
             print(f"update_data Error: {e}")
