@@ -328,8 +328,83 @@ class LogViewer(QDialog):
     #             "Export Error",
     #             str(e)
     #         )
-    def _save_as_csv(self):
+    # def _save_as_csv(self):
 
+    #     default_name = os.path.splitext(self.log_file)[0] + ".csv"
+
+    #     file_path, _ = QFileDialog.getSaveFileName(
+    #         self,
+    #         "Export CSV",
+    #         default_name,
+    #         "CSV Files (*.csv)"
+    #     )
+
+    #     if not file_path:
+    #         return
+
+    #     try:
+
+    #         with open(file_path, "w", newline="", encoding="utf-8-sig") as f:
+
+    #             writer = csv.writer(f)
+    #             writer.writerow(self.cols)
+
+    #             offset = 0
+
+    #             while offset < len(self._mm):
+
+    #                 # Read encrypted record size
+    #                 enc_size = struct.unpack(
+    #                     "I",
+    #                     self._mm[offset:offset + 4]
+    #                 )[0]
+
+    #                 offset += 4
+
+    #                 # Read encrypted data
+    #                 encrypted = self._mm[offset:offset + enc_size]
+
+    #                 offset += enc_size
+
+    #                 # Decrypt
+    #                 decrypted = cipher.decrypt(encrypted)
+
+    #                 # Unpack
+    #                 record = struct.unpack(
+    #                     LOG_FORMAT,
+    #                     decrypted
+    #                 )
+
+    #                 out = []
+
+    #                 for i, value in enumerate(record):
+
+    #                     if i < 24:
+    #                         out.append(
+    #                             value.decode(
+    #                                 "utf-8",
+    #                                 errors="ignore"
+    #                             ).rstrip("\0")
+    #                         )
+    #                     else:
+    #                         out.append(str(value))
+
+    #                 writer.writerow(out)
+
+    #         QMessageBox.information(
+    #             self,
+    #             "Success",
+    #             f"CSV saved:\n{file_path}"
+    #         )
+
+    #     except Exception as e:
+
+    #         QMessageBox.critical(
+    #             self,
+    #             "Export Error",
+    #             str(e)
+    #         )
+    def _save_as_csv(self):
         default_name = os.path.splitext(self.log_file)[0] + ".csv"
 
         file_path, _ = QFileDialog.getSaveFileName(
@@ -343,53 +418,45 @@ class LogViewer(QDialog):
             return
 
         try:
-
             with open(file_path, "w", newline="", encoding="utf-8-sig") as f:
-
                 writer = csv.writer(f)
                 writer.writerow(self.cols)
 
-                offset = 0
+                # Only parse records if self._mm is not None and not empty
+                if self._mm:
+                    offset = 0
+                    mm_len = len(self._mm)
 
-                while offset < len(self._mm):
+                    while offset + 4 <= mm_len:
+                        # Read encrypted record size
+                        enc_size = struct.unpack(
+                            "I",
+                            self._mm[offset:offset + 4]
+                        )[0]
+                        offset += 4
 
-                    # Read encrypted record size
-                    enc_size = struct.unpack(
-                        "I",
-                        self._mm[offset:offset + 4]
-                    )[0]
+                        # Prevent reading past EOF if file is truncated
+                        if enc_size == 0 or offset + enc_size > mm_len:
+                            break
 
-                    offset += 4
+                        # Read encrypted data
+                        encrypted = self._mm[offset:offset + enc_size]
+                        offset += enc_size
 
-                    # Read encrypted data
-                    encrypted = self._mm[offset:offset + enc_size]
+                        # Decrypt & Unpack
+                        decrypted = cipher.decrypt(encrypted)
+                        record = struct.unpack(LOG_FORMAT, decrypted)
 
-                    offset += enc_size
+                        out = []
+                        for i, value in enumerate(record):
+                            if i < 24:
+                                out.append(
+                                    value.decode("utf-8", errors="ignore").rstrip("\0")
+                                )
+                            else:
+                                out.append(str(value))
 
-                    # Decrypt
-                    decrypted = cipher.decrypt(encrypted)
-
-                    # Unpack
-                    record = struct.unpack(
-                        LOG_FORMAT,
-                        decrypted
-                    )
-
-                    out = []
-
-                    for i, value in enumerate(record):
-
-                        if i < 24:
-                            out.append(
-                                value.decode(
-                                    "utf-8",
-                                    errors="ignore"
-                                ).rstrip("\0")
-                            )
-                        else:
-                            out.append(str(value))
-
-                    writer.writerow(out)
+                        writer.writerow(out)
 
             QMessageBox.information(
                 self,
@@ -398,12 +465,13 @@ class LogViewer(QDialog):
             )
 
         except Exception as e:
-
             QMessageBox.critical(
                 self,
                 "Export Error",
                 str(e)
             )
+
+    
     def _export_done(self, path):
         self.export_btn.setEnabled(True)
         self.export_btn.setText("EXPORT CSV")
